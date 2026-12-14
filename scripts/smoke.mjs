@@ -79,6 +79,28 @@ await step('page proofs', async () => {
   await page.click('#npm-btn'); await page.waitForTimeout(3000);
 });
 
+// 5) 스크롤: 링크로 들어가면 맨 위 (router.go), 브라우저 뒤로 · 앞으로면 그 페이지에서 보던 자리 (router 의 scrollRestoration — README 가 늦게 와도)
+await step('scroll restore', async () => {
+  await page.goto(origin + '/ecosystem'); await page.waitForTimeout(1500);
+  await page.evaluate(() => window.scrollTo(0, 700)); await page.waitForTimeout(400);
+  const card = page.locator('app-ecosystem-page .card[data-path="/package/core-web"]');
+  await card.scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+  const before = await page.evaluate(() => window.scrollY); // 클릭 직전 (Playwright 가 카드를 화면에 넣느라 스크롤할 수 있다)
+  await card.click(); await page.waitForTimeout(2500);
+  const onLink = await page.evaluate(() => window.scrollY);
+  if (onLink > 5) throw new Error(`link should open at the top, scrollY=${onLink}`);
+  await page.locator('app-package-detail-page .readme-content h1, app-package-detail-page .readme-content h2').first().waitFor();
+  await page.evaluate(() => window.scrollTo(0, 900)); await page.waitForTimeout(400);
+  const readme = await page.evaluate(() => window.scrollY);
+  await page.goBack(); await page.waitForTimeout(2500);
+  const back = await page.evaluate(() => window.scrollY);
+  if (Math.abs(back - before) > 10) throw new Error(`back should restore ${before}, got ${back}`);
+  await page.goForward(); await page.waitForTimeout(3500);
+  const forward = await page.evaluate(() => window.scrollY);
+  if (Math.abs(forward - readme) > 10) throw new Error(`forward should restore ${readme}, got ${forward}`);
+  console.log(`  scroll restore: before=${before} link=${onLink} back=${back} forward=${forward} (expected ${readme})`);
+});
+
 await browser.close();
 server.close();
 
